@@ -1,0 +1,16 @@
+-- PostgreSQL deployment schema; local MVP uses equivalent SQLite tables.
+CREATE TABLE users (id UUID PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('user','recycler','admin')), created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE recyclers (id UUID PRIMARY KEY, name TEXT NOT NULL, verified BOOLEAN NOT NULL DEFAULT false, demo BOOLEAN NOT NULL DEFAULT true, categories TEXT[] NOT NULL DEFAULT '{}', service_areas TEXT[] NOT NULL DEFAULT '{}', api_endpoint TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE recycler_documents (id UUID PRIMARY KEY, recycler_id UUID NOT NULL REFERENCES recyclers, storage_key TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', submitted_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE product_categories (id UUID PRIMARY KEY, name TEXT UNIQUE NOT NULL, active BOOLEAN NOT NULL DEFAULT true, hazard_notes TEXT NOT NULL DEFAULT '');
+CREATE TABLE devices (id UUID PRIMARY KEY, owner_id UUID NOT NULL REFERENCES users, category_id UUID NOT NULL REFERENCES product_categories, description TEXT, condition TEXT NOT NULL, quantity INTEGER NOT NULL CHECK(quantity > 0), image_key TEXT);
+CREATE TABLE recycling_requests (id UUID PRIMARY KEY, owner_id UUID NOT NULL REFERENCES users, recycler_id UUID REFERENCES recyclers, status TEXT NOT NULL, mode TEXT NOT NULL CHECK(mode IN ('SIMULATED','PARTNER')), address TEXT NOT NULL, preferred_time TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE request_items (id UUID PRIMARY KEY, request_id UUID NOT NULL REFERENCES recycling_requests, device_id UUID NOT NULL REFERENCES devices, quantity INTEGER NOT NULL CHECK(quantity > 0));
+CREATE TABLE agent_logs (id UUID PRIMARY KEY, request_id UUID NOT NULL REFERENCES recycling_requests, agent TEXT NOT NULL, action TEXT NOT NULL, result JSONB NOT NULL DEFAULT '{}', created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE pickup_bookings (id UUID PRIMARY KEY, request_id UUID NOT NULL REFERENCES recycling_requests, slot TEXT, status TEXT NOT NULL DEFAULT 'pending');
+CREATE TABLE tracking_events (id UUID PRIMARY KEY, request_id UUID NOT NULL REFERENCES recycling_requests, status TEXT NOT NULL, detail TEXT NOT NULL, simulated BOOLEAN NOT NULL DEFAULT true, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE recycling_records (id UUID PRIMARY KEY, request_id UUID UNIQUE NOT NULL REFERENCES recycling_requests, outcome JSONB NOT NULL, completed_at TIMESTAMPTZ);
+CREATE TABLE verification_records (id UUID PRIMARY KEY, request_id UUID NOT NULL REFERENCES recycling_requests, reviewer_id UUID REFERENCES users, evidence_key TEXT, status TEXT NOT NULL DEFAULT 'pending', reviewed_at TIMESTAMPTZ);
+CREATE TABLE notifications (id UUID PRIMARY KEY, user_id UUID NOT NULL REFERENCES users, body TEXT NOT NULL, read BOOLEAN NOT NULL DEFAULT false, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE rewards (id UUID PRIMARY KEY, user_id UUID NOT NULL REFERENCES users, points INTEGER NOT NULL DEFAULT 0, reason TEXT NOT NULL);
+CREATE TABLE audit_logs (id UUID PRIMARY KEY, actor_id UUID REFERENCES users, action TEXT NOT NULL, resource TEXT NOT NULL, detail JSONB NOT NULL DEFAULT '{}', created_at TIMESTAMPTZ NOT NULL DEFAULT now());
